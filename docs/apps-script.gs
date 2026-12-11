@@ -1,15 +1,10 @@
 /**
  * Lead receiver for the Godrej Golf Reserve landing page.
- *
- * Setup (5 minutes):
- * 1. Create a Google Sheet. Rename the first tab to "Leads".
- * 2. Extensions > Apps Script. Paste this whole file. Save.
- * 3. Set NOTIFY_EMAIL below (optional, gets an email per lead).
- * 4. Deploy > New deployment > type "Web app".
- *    Execute as: Me.  Who has access: Anyone.
- * 5. Copy the Web app URL and paste it into CONFIG.LEAD_ENDPOINT in index.html.
+ * Saves every form submission as a new row in the Google Sheet below.
+ * Deploy as Web app: Execute as "Me", access "Anyone".
  */
-var NOTIFY_EMAIL = "";   // e.g. "you@yourdomain.com". Leave empty to skip emails.
+var SHEET_ID = "1gsbyHks6w3EnOKqt_gfCEF0PR1R6dbq6FvabY7Xk62I";
+var NOTIFY_EMAIL = "";   // optional: an email address to get an alert for each lead
 
 var HEADERS = ["Timestamp (IST)", "Name", "Mobile", "Email", "Interest", "Trigger",
                "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term",
@@ -18,13 +13,8 @@ var HEADERS = ["Timestamp (IST)", "Name", "Mobile", "Email", "Interest", "Trigge
 function doPost(e) {
   try {
     var d = JSON.parse(e.postData.contents);
-    var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Leads")
-          || SpreadsheetApp.getActiveSpreadsheet().insertSheet("Leads");
-    if (sh.getLastRow() === 0) {
-      sh.appendRow(HEADERS);
-      sh.setFrozenRows(1);
-      sh.getRange(1, 1, 1, HEADERS.length).setFontWeight("bold");
-    }
+    var sh = SpreadsheetApp.openById(SHEET_ID).getSheets()[0];
+    if (sh.getLastRow() === 0) sh.appendRow(HEADERS);
     var when = Utilities.formatDate(new Date(), "Asia/Kolkata", "dd MMM yyyy HH:mm:ss");
     sh.appendRow([when, d.name, "'" + d.mobile, d.email, d.interest, d.trigger,
                   d.utm_source || "", d.utm_medium || "", d.utm_campaign || "",
@@ -33,11 +23,12 @@ function doPost(e) {
     if (NOTIFY_EMAIL) {
       MailApp.sendEmail(NOTIFY_EMAIL, "New lead: " + d.name + " (" + d.interest + ")",
         "Name: " + d.name + "\nMobile: " + d.mobile + "\nEmail: " + d.email +
-        "\nInterest: " + d.interest + "\nTrigger: " + d.trigger +
-        "\nSource: " + (d.utm_source || "direct") + " / " + (d.utm_campaign || "-"));
+        "\nInterest: " + d.interest + "\nTrigger: " + d.trigger);
     }
     return ContentService.createTextOutput("ok");
   } catch (err) {
     return ContentService.createTextOutput("error: " + err);
   }
 }
+
+function doGet() { return ContentService.createTextOutput("Lead endpoint is live."); }
